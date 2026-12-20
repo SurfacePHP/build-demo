@@ -45,3 +45,31 @@ jobs:
           "$prefix/bin/php" -n -S 127.0.0.1:8731 &
           trap 'kill $!' EXIT
           test "$(curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8731/)" = '6:42'
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+      - name: Test embedded runtime in the public macOS application
+        run: |
+          set -euo pipefail
+          curl --proto '=https' -fsSL --retry 3 https://github.com/SurfacePHP/surface/releases/download/v0.5.0/surface-sdk-macos-arm64.zip -o sdk.zip
+          echo 'a78768a38c41881299f0f7dbf50903de17937b0c4d3e30a0e19406e05a02114f  sdk.zip' | shasum -a 256 -c -
+          unzip -q sdk.zip 'Surface.app/*'
+          prefix="$PWD/.surface/macos/php-8.5.12/arm64/install"
+          bundle=Surface.app/Contents
+          install -m755 "$prefix/bin/php" "$bundle/MacOS/php"
+          install -m755 "$prefix/lib/libphp.dylib" "$bundle/Frameworks/libphp.dylib"
+          mv "$bundle/Resources/sdk" "$RUNNER_TEMP/old-sdk"
+          php scripts/stage-php-sdk.php "$PWD" "$bundle/Resources/sdk"
+          codesign --force --sign - "$bundle/MacOS/php"
+          codesign --force --sign - Surface.app
+          codesign --verify --deep --strict Surface.app
+          "$bundle/MacOS/surface" --check
+          zip -qr runtime.zip Surface.app
+          shasum -a 256 runtime.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macos-runtime
+          path: runtime.zip
+          retention-days: 3
