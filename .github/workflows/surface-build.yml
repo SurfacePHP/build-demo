@@ -58,8 +58,7 @@ jobs:
           curl --proto '=https' -fsSL --retry 3 "https://github.com/SurfacePHP/surface/releases/download/v0.5.0/surface-sdk-$sdk.zip" -o sdk.zip
           test "$(php -r 'echo hash_file("sha256","sdk.zip");')" = "$sha"
           if [[ "$TARGET" == windows ]]; then
-            mkdir sdk
-            tar.exe -xf sdk.zip -C sdk
+            pwsh -NoProfile -Command 'Expand-Archive -LiteralPath sdk.zip -DestinationPath sdk -ErrorAction Stop'
           else
             unzip -q sdk.zip -d sdk
           fi
@@ -72,7 +71,7 @@ jobs:
         run: |
           & .\sdk\surface.cmd build "$PWD\project" "$PWD\Application"
           if ($LASTEXITCODE) { throw 'Windows build failed' }
-          tar.exe -a -cf out/Application.zip Application
+          & "$env:SystemRoot\System32\tar.exe" -a -cf out/Application.zip Application
       - if: inputs.target == 'linux'
         run: |
           sdk/surface build "$PWD/project" "$PWD/Application"
