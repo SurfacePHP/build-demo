@@ -1,0 +1,44 @@
+name: macOS SDK runtime
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SurfacePHP/surface
+          ref: f14c1c526b7fa84bd4a39244cc3607be749ee276
+          persist-credentials: false
+      - name: Build embedded PHP with SQLite, XML and multibyte strings
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('platform/macos/build-php.sh')
+          text = path.read_text().replace('--with-zlib\n', '--with-zlib --enable-pdo --with-pdo-sqlite --with-iconv --with-libxml --enable-xml --enable-dom --enable-mbstring --disable-mbregex\n')
+          path.write_text(text)
+          PY
+          bash platform/macos/build-php.sh
+      - name: Check portable dependencies and launch local PHP server
+        run: |
+          set -euo pipefail
+          prefix="$PWD/.surface/macos/php-8.5.12/$(uname -m)/install"
+          for file in "$prefix/bin/php" "$prefix/lib/libphp.dylib"; do
+            otool -L "$file"
+            if otool -L "$file" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/usr/lib/|/System/Library/|@rpath/libphp\.dylib$)'; then exit 1; fi
+          done
+          "$prefix/bin/php" -n -m
+          cd "$RUNNER_TEMP"
+          cat > index.php <<'PHP'
+          <?php
+          $db=new PDO('sqlite::memory:');
+          $doc=new DOMDocument();
+          $doc->loadXML('<root>Привет</root>');
+          echo mb_strlen($doc->documentElement->textContent), ':', $db->query('SELECT 42')->fetchColumn();
+          PHP
+          "$prefix/bin/php" -n -S 127.0.0.1:8731 &
+          trap 'kill $!' EXIT
+          test "$(curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8731/)" = '6:42'
