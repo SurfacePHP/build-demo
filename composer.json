@@ -1,0 +1,19 @@
+{
+    "name": "app/surface-project",
+    "type": "project",
+    "require": {
+        "php": "^8.4.1"
+    },
+    "provide": {
+        "surfacephp/surface": "0.5.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": ".surface/packages/*",
+            "options": {
+                "symlink": false
+            }
+        }
+    ]
+}
