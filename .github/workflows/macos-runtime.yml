@@ -18,9 +18,12 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           path = Path('platform/macos/build-php.sh')
-          text = path.read_text().replace('--with-zlib\n', '--with-zlib --enable-pdo --with-pdo-sqlite --with-iconv --with-libxml --enable-xml --enable-dom --enable-mbstring --disable-mbregex\n')
+          text = path.read_text().replace('--with-zlib\n', '--with-zlib --enable-pdo --with-pdo-sqlite --with-iconv="$SDKROOT/usr" --with-libxml --enable-xml --enable-dom --enable-mbstring --disable-mbregex\n')
           path.write_text(text)
           PY
+          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          export LIBXML_CFLAGS="-I$SDKROOT/usr/include/libxml2" LIBXML_LIBS="-lxml2"
+          export SQLITE_CFLAGS="-I$SDKROOT/usr/include" SQLITE_LIBS="-lsqlite3"
           bash platform/macos/build-php.sh
       - name: Check portable dependencies and launch local PHP server
         run: |
