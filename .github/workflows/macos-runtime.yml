@@ -61,6 +61,8 @@ jobs:
           install -m755 "$prefix/bin/php" "$bundle/MacOS/php"
           install -m755 "$prefix/lib/libphp.dylib" "$bundle/Frameworks/libphp.dylib"
           mv "$bundle/Resources/sdk" "$RUNNER_TEMP/old-sdk"
+          composer update guzzlehttp/guzzle:7.19.1 guzzlehttp/psr7:2.13.8 --no-install --no-plugins --no-scripts --no-interaction --no-progress
+          composer audit --locked --no-dev
           php scripts/stage-php-sdk.php "$PWD" "$bundle/Resources/sdk"
           codesign --force --sign - "$bundle/MacOS/php"
           codesign --force --sign - Surface.app
